@@ -1,0 +1,985 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local speed = 16
+local flySpeed = 60
+
+local playerESPEnabled = false
+local flyEnabled = false
+local noclipEnabled = false
+
+local selectedPosition = nil
+local marker = nil
+local selectingLocation = false
+
+local flyConnection = nil
+local flyAttachment = nil
+local flyVelocity = nil
+local noclipConnection = nil
+
+local oldGui = PlayerGui:FindFirstChild("tiktok:19h17p")
+if oldGui then
+	oldGui:Destroy()
+end
+
+--============================================================
+-- GUI
+--============================================================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "tiktok:19h17p"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = PlayerGui
+
+--============================================================
+-- MAIN MENU
+--============================================================
+
+local menu = Instance.new("Frame")
+menu.Name = "MainMenu"
+menu.Size = UDim2.fromOffset(440, 260)
+menu.Position = UDim2.new(.5, -220, .5, -130)
+menu.BackgroundColor3 = Color3.fromRGB(8, 12, 25)
+menu.BorderSizePixel = 0
+menu.ClipsDescendants = false
+menu.Active = true
+menu.ZIndex = 1
+menu.Parent = gui
+
+local menuCorner = Instance.new("UICorner")
+menuCorner.CornerRadius = UDim.new(0, 16)
+menuCorner.Parent = menu
+
+local menuStroke = Instance.new("UIStroke")
+menuStroke.Color = Color3.fromRGB(70, 100, 140)
+menuStroke.Thickness = 1
+menuStroke.Transparency = .15
+menuStroke.Parent = menu
+
+--============================================================
+-- SPACE BACKGROUND
+--============================================================
+
+local space = Instance.new("Frame")
+space.Name = "SpaceBackground"
+space.Size = UDim2.fromScale(1, 1)
+space.Position = UDim2.fromScale(0, 0)
+space.BackgroundColor3 = Color3.fromRGB(8, 12, 25)
+space.BorderSizePixel = 0
+space.ZIndex = 1
+space.Parent = menu
+
+local spaceCorner = Instance.new("UICorner")
+spaceCorner.CornerRadius = UDim.new(0, 16)
+spaceCorner.Parent = space
+
+local gradient = Instance.new("UIGradient")
+gradient.Rotation = 135
+gradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 35, 70)),
+	ColorSequenceKeypoint.new(.5, Color3.fromRGB(9, 15, 30)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(35, 12, 48))
+})
+gradient.Parent = space
+
+--============================================================
+-- STARS
+--============================================================
+
+for i = 1, 25 do
+	local star = Instance.new("Frame")
+	local starSize = math.random(1, 3)
+
+	star.Size = UDim2.fromOffset(starSize, starSize)
+	star.Position = UDim2.fromScale(math.random(), math.random())
+	star.BackgroundColor3 = Color3.fromRGB(220, 235, 255)
+	star.BorderSizePixel = 0
+	star.ZIndex = 2
+	star.Parent = space
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = star
+end
+
+--============================================================
+-- HEADER
+--============================================================
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 50)
+header.BackgroundTransparency = 1
+header.Active = true
+header.ZIndex = 20
+header.Parent = menu
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 22)
+title.Position = UDim2.fromOffset(15, 6)
+title.BackgroundTransparency = 1
+title.Text = "tiktok 19h17p"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 15
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Active = true
+title.ZIndex = 21
+title.Parent = header
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -20, 0, 16)
+subtitle.Position = UDim2.fromOffset(15, 28)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "dev haunguyen"
+subtitle.TextColor3 = Color3.fromRGB(150, 165, 185)
+subtitle.TextSize = 9
+subtitle.Font = Enum.Font.GothamMedium
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.Active = true
+subtitle.ZIndex = 21
+subtitle.Parent = header
+
+--============================================================
+-- CONTENT
+--============================================================
+
+local content = Instance.new("ScrollingFrame")
+content.Name = "Content"
+content.Size = UDim2.new(1, -20, 1, -60)
+content.Position = UDim2.fromOffset(10, 55)
+content.BackgroundTransparency = 1
+content.BorderSizePixel = 0
+content.CanvasSize = UDim2.fromOffset(0, 310)
+content.ScrollBarThickness = 3
+content.ScrollBarImageTransparency = .3
+content.ZIndex = 5
+content.Parent = menu
+
+local function createButton(name, text, pos, size, color)
+	local button = Instance.new("TextButton")
+
+	button.Name = name
+	button.Size = size or UDim2.new(0, 202, 0, 32)
+	button.Position = pos
+	button.BackgroundColor3 = color or Color3.fromRGB(28, 32, 43)
+	button.BorderSizePixel = 0
+	button.Text = text
+	button.TextColor3 = Color3.fromRGB(242, 242, 247)
+	button.TextSize = 11
+	button.Font = Enum.Font.GothamMedium
+	button.AutoButtonColor = true
+	button.ZIndex = 6
+	button.Parent = content
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = button
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(65, 80, 105)
+	stroke.Thickness = 1
+	stroke.Transparency = .45
+	stroke.Parent = button
+
+	return button
+end
+
+local function createTextBox(placeholder, text, pos, size)
+	local box = Instance.new("TextBox")
+
+	box.Size = size or UDim2.new(0, 202, 0, 32)
+	box.Position = pos
+	box.BackgroundColor3 = Color3.fromRGB(28, 32, 43)
+	box.BorderSizePixel = 0
+	box.Text = text
+	box.PlaceholderText = placeholder
+	box.TextColor3 = Color3.new(1, 1, 1)
+	box.TextSize = 11
+	box.Font = Enum.Font.Gotham
+	box.ClearTextOnFocus = false
+	box.ZIndex = 6
+	box.Parent = content
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = box
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(65, 80, 105)
+	stroke.Thickness = 1
+	stroke.Transparency = .45
+	stroke.Parent = box
+
+	return box
+end
+
+local leftX = 0
+local rightX = 212
+
+--============================================================
+-- SPEED
+--============================================================
+
+local speedBox = createTextBox(
+	"16 - 300",
+	"16",
+	UDim2.fromOffset(leftX, 4),
+	UDim2.new(0, 130, 0, 32)
+)
+
+local speedButton = createButton(
+	"SpeedButton",
+	"âš¡ Set Speed",
+	UDim2.fromOffset(leftX + 134, 4),
+	UDim2.new(0, 68, 0, 32),
+	Color3.fromRGB(40, 90, 170)
+)
+
+speedButton.Activated:Connect(function()
+	local value = tonumber(speedBox.Text)
+
+	if not value then
+		speedBox.Text = tostring(speed)
+		return
+	end
+
+	speed = math.clamp(value, 16, 300)
+	speedBox.Text = tostring(speed)
+
+	local character = LocalPlayer.Character
+	if character then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+		if humanoid then
+			humanoid.WalkSpeed = speed
+		end
+	end
+end)
+
+--============================================================
+-- ESP
+--============================================================
+
+local espButton = createButton(
+	"ESPButton",
+	"ðŸ‘ ESP : OFF",
+	UDim2.fromOffset(rightX, 4),
+	UDim2.new(0, 202, 0, 32)
+)
+
+local function updateESP()
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character then
+
+			local old = player.Character:FindFirstChild("PlayerESP")
+
+			if playerESPEnabled then
+				if not old then
+					local highlight = Instance.new("Highlight")
+					highlight.Name = "PlayerESP"
+					highlight.Adornee = player.Character
+					highlight.FillColor = Color3.fromRGB(255, 60, 60)
+					highlight.OutlineColor = Color3.new(1, 1, 1)
+					highlight.FillTransparency = .45
+					highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					highlight.Parent = player.Character
+				end
+			elseif old then
+				old:Destroy()
+			end
+		end
+	end
+end
+
+espButton.Activated:Connect(function()
+	playerESPEnabled = not playerESPEnabled
+
+	if playerESPEnabled then
+		espButton.Text = "ðŸ‘ ESP : ON"
+		espButton.BackgroundColor3 = Color3.fromRGB(40, 150, 80)
+	else
+		espButton.Text = "ðŸ‘ ESP : OFF"
+		espButton.BackgroundColor3 = Color3.fromRGB(28, 32, 43)
+	end
+
+	updateESP()
+end)
+
+--============================================================
+-- SELECT LOCATION
+--============================================================
+
+local selectButton = createButton(
+	"SelectLocation",
+	"ðŸ“ Tap Map",
+	UDim2.fromOffset(leftX, 42),
+	UDim2.new(0, 98, 0, 32),
+	Color3.fromRGB(45, 90, 150)
+)
+
+local teleportButton = createButton(
+	"Teleport",
+	"ðŸš€ TP Map",
+	UDim2.fromOffset(leftX + 102, 42),
+	UDim2.new(0, 100, 0, 32),
+	Color3.fromRGB(40, 145, 80)
+)
+
+selectButton.Activated:Connect(function()
+	selectingLocation = true
+	selectButton.Text = "ðŸŽ¯ Tap..."
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or not selectingLocation then
+		return
+	end
+
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1
+		and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+
+	local ray = camera:ViewportPointToRay(
+		input.Position.X,
+		input.Position.Y
+	)
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {
+		LocalPlayer.Character
+	}
+
+	local result = workspace:Raycast(
+		ray.Origin,
+		ray.Direction * 1000,
+		params
+	)
+
+	if result then
+		selectedPosition = result.Position
+
+		if marker then
+			marker:Destroy()
+		end
+
+		marker = Instance.new("Part")
+		marker.Size = Vector3.new(2.5, .15, 2.5)
+		marker.Position = selectedPosition + Vector3.new(0, .1, 0)
+		marker.Anchored = true
+		marker.CanCollide = false
+		marker.CanTouch = false
+		marker.CanQuery = false
+		marker.Material = Enum.Material.Neon
+		marker.Color = Color3.fromRGB(50, 170, 255)
+		marker.Parent = workspace
+
+		selectingLocation = false
+		selectButton.Text = "ðŸ“ Selected"
+	end
+end)
+
+teleportButton.Activated:Connect(function()
+	if not selectedPosition then
+		return
+	end
+
+	local character = LocalPlayer.Character
+	if not character then
+		return
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+
+	if root then
+		root.CFrame = CFrame.new(
+			selectedPosition + Vector3.new(0, 4, 0)
+		)
+	end
+end)
+
+--============================================================
+-- TP PLAYER LIST
+--============================================================
+
+local tpListToggleBtn = createButton(
+	"TPListToggle",
+	"ðŸ‘¥ TP Players List",
+	UDim2.fromOffset(rightX, 42),
+	UDim2.new(0, 202, 0, 32),
+	Color3.fromRGB(90, 50, 150)
+)
+
+--============================================================
+-- FLY
+--============================================================
+
+local flyButton = createButton(
+	"Fly",
+	"âœˆ Fly : OFF",
+	UDim2.fromOffset(leftX, 80),
+	UDim2.new(0, 202, 0, 32)
+)
+
+local function stopFly()
+	flyEnabled = false
+
+	if flyConnection then
+		flyConnection:Disconnect()
+		flyConnection = nil
+	end
+
+	if flyVelocity then
+		flyVelocity:Destroy()
+		flyVelocity = nil
+	end
+
+	if flyAttachment then
+		flyAttachment:Destroy()
+		flyAttachment = nil
+	end
+
+	flyButton.Text = "âœˆ Fly : OFF"
+	flyButton.BackgroundColor3 = Color3.fromRGB(28, 32, 43)
+end
+
+local function startFly()
+	local character = LocalPlayer.Character
+	if not character then
+		return
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+	if not root or not humanoid then
+		return
+	end
+
+	flyAttachment = Instance.new("Attachment")
+	flyAttachment.Parent = root
+
+	flyVelocity = Instance.new("LinearVelocity")
+	flyVelocity.Attachment0 = flyAttachment
+	flyVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	flyVelocity.MaxForce = math.huge
+	flyVelocity.VectorVelocity = Vector3.zero
+	flyVelocity.Parent = root
+
+	flyConnection = RunService.RenderStepped:Connect(function()
+		local camera = workspace.CurrentCamera
+
+		if not camera or not flyVelocity then
+			return
+		end
+
+		local move = humanoid.MoveDirection
+
+		if move.Magnitude < .05 then
+			flyVelocity.VectorVelocity = Vector3.zero
+			return
+		end
+
+		local forward = camera.CFrame.LookVector
+		local right = camera.CFrame.RightVector
+
+		local flatForward = Vector3.new(
+			forward.X,
+			0,
+			forward.Z
+		)
+
+		local flatRight = Vector3.new(
+			right.X,
+			0,
+			right.Z
+		)
+
+		if flatForward.Magnitude > 0 then
+			flatForward = flatForward.Unit
+		end
+
+		if flatRight.Magnitude > 0 then
+			flatRight = flatRight.Unit
+		end
+
+		local forwardAmount = move:Dot(flatForward)
+		local rightAmount = move:Dot(flatRight)
+
+		local direction =
+			flatForward * forwardAmount
+			+ flatRight * rightAmount
+
+		if math.abs(forwardAmount) > .05 then
+			direction += Vector3.new(
+				0,
+				forward.Y * forwardAmount,
+				0
+			)
+		end
+
+		if direction.Magnitude > .05 then
+			flyVelocity.VectorVelocity =
+				direction.Unit * flySpeed
+		else
+			flyVelocity.VectorVelocity =
+				Vector3.zero
+		end
+	end)
+
+	flyButton.Text = "âœˆ Fly : ON"
+	flyButton.BackgroundColor3 = Color3.fromRGB(40, 150, 80)
+end
+
+flyButton.Activated:Connect(function()
+	if flyEnabled then
+		stopFly()
+	else
+		flyEnabled = true
+		startFly()
+	end
+end)
+
+--============================================================
+-- FLY SPEED
+--============================================================
+
+local flySpeedBox = createTextBox(
+	"60",
+	"60",
+	UDim2.fromOffset(leftX, 118),
+	UDim2.new(0, 130, 0, 32)
+)
+
+local flySpeedButton = createButton(
+	"FlySpeed",
+	"âš™ Fly Spd",
+	UDim2.fromOffset(leftX + 134, 118),
+	UDim2.new(0, 68, 0, 32),
+	Color3.fromRGB(40, 90, 170)
+)
+
+flySpeedButton.Activated:Connect(function()
+	local value = tonumber(flySpeedBox.Text)
+
+	if value then
+		flySpeed = math.clamp(value, 10, 300)
+		flySpeedBox.Text = tostring(flySpeed)
+	else
+		flySpeedBox.Text = tostring(flySpeed)
+	end
+end)
+
+--============================================================
+-- NOCLIP
+--============================================================
+
+local noclipButton = createButton(
+	"Noclip",
+	"ðŸ‘» Noclip : OFF",
+	UDim2.fromOffset(rightX, 80),
+	UDim2.new(0, 202, 0, 32)
+)
+
+local function setNoclip(state)
+	local character = LocalPlayer.Character
+	if not character then
+		return
+	end
+
+	for _, obj in ipairs(character:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			obj.CanCollide = not state
+		end
+	end
+end
+
+local function stopNoclip()
+	noclipEnabled = false
+
+	if noclipConnection then
+		noclipConnection:Disconnect()
+		noclipConnection = nil
+	end
+
+	setNoclip(false)
+
+	noclipButton.Text = "ðŸ‘» Noclip : OFF"
+	noclipButton.BackgroundColor3 = Color3.fromRGB(28, 32, 43)
+end
+
+local function startNoclip()
+	noclipEnabled = true
+
+	noclipConnection = RunService.Stepped:Connect(function()
+		if noclipEnabled then
+			setNoclip(true)
+		end
+	end)
+
+	noclipButton.Text = "ðŸ‘» Noclip : ON"
+	noclipButton.BackgroundColor3 = Color3.fromRGB(40, 150, 80)
+end
+
+noclipButton.Activated:Connect(function()
+	if noclipEnabled then
+		stopNoclip()
+	else
+		startNoclip()
+	end
+end)
+
+--============================================================
+-- TP PLAYER WINDOW
+--============================================================
+
+local tpListFrame = Instance.new("Frame")
+tpListFrame.Name = "TPListFrame"
+tpListFrame.Size = UDim2.fromOffset(180, 260)
+tpListFrame.Position = UDim2.new(.5, 225, .5, -130)
+tpListFrame.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+tpListFrame.BorderSizePixel = 0
+tpListFrame.Visible = false
+tpListFrame.ZIndex = 30
+tpListFrame.Parent = gui
+
+local tpListCorner = Instance.new("UICorner")
+tpListCorner.CornerRadius = UDim.new(0, 16)
+tpListCorner.Parent = tpListFrame
+
+local tpListStroke = Instance.new("UIStroke")
+tpListStroke.Color = Color3.fromRGB(90, 50, 150)
+tpListStroke.Thickness = 1
+tpListStroke.Parent = tpListFrame
+
+local tpListHeader = Instance.new("TextLabel")
+tpListHeader.Size = UDim2.new(1, 0, 0, 35)
+tpListHeader.BackgroundTransparency = 1
+tpListHeader.Text = "Select Player to TP"
+tpListHeader.TextColor3 = Color3.new(1, 1, 1)
+tpListHeader.TextSize = 12
+tpListHeader.Font = Enum.Font.GothamBold
+tpListHeader.ZIndex = 31
+tpListHeader.Parent = tpListFrame
+
+local tpScroll = Instance.new("ScrollingFrame")
+tpScroll.Size = UDim2.new(1, -10, 1, -45)
+tpScroll.Position = UDim2.fromOffset(5, 40)
+tpScroll.BackgroundTransparency = 1
+tpScroll.BorderSizePixel = 0
+tpScroll.CanvasSize = UDim2.fromOffset(0, 0)
+tpScroll.ScrollBarThickness = 3
+tpScroll.ZIndex = 31
+tpScroll.Parent = tpListFrame
+
+local function refreshPlayerList()
+	for _, child in ipairs(tpScroll:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+
+	local yOffset = 0
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer then
+
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.new(1, -6, 0, 28)
+			btn.Position = UDim2.fromOffset(3, yOffset)
+			btn.BackgroundColor3 = Color3.fromRGB(25, 30, 45)
+			btn.BorderSizePixel = 0
+			btn.Text = player.Name
+			btn.TextColor3 = Color3.fromRGB(240, 240, 240)
+			btn.TextSize = 11
+			btn.Font = Enum.Font.GothamMedium
+			btn.ZIndex = 32
+			btn.Parent = tpScroll
+
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 6)
+			corner.Parent = btn
+
+			btn.Activated:Connect(function()
+				local char = LocalPlayer.Character
+				local targetChar = player.Character
+
+				if char and targetChar then
+					local root = char:FindFirstChild("HumanoidRootPart")
+					local targetRoot =
+						targetChar:FindFirstChild("HumanoidRootPart")
+
+					if root and targetRoot then
+						root.CFrame =
+							targetRoot.CFrame
+							+ Vector3.new(0, 3, 0)
+					end
+				end
+			end)
+
+			yOffset += 32
+		end
+	end
+
+	tpScroll.CanvasSize = UDim2.fromOffset(0, yOffset)
+end
+
+tpListToggleBtn.Activated:Connect(function()
+	tpListFrame.Visible = not tpListFrame.Visible
+
+	if tpListFrame.Visible then
+		refreshPlayerList()
+	end
+end)
+
+task.spawn(function()
+	while task.wait(2) do
+		if tpListFrame.Visible then
+			refreshPlayerList()
+		end
+	end
+end)
+
+--============================================================
+-- ASTRONAUT LOGO
+--============================================================
+
+local toggleButton = Instance.new("TextButton")
+toggleButton.Name = "MenuToggle"
+toggleButton.Size = UDim2.fromOffset(50, 50)
+toggleButton.Position = UDim2.new(1, -70, .5, -25)
+toggleButton.BackgroundColor3 = Color3.fromRGB(15, 20, 32)
+toggleButton.BorderSizePixel = 0
+toggleButton.Text = "ðŸ‘¨â€ðŸš€"
+toggleButton.TextSize = 26
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.AutoButtonColor = false
+toggleButton.ZIndex = 100
+toggleButton.Parent = gui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(1, 0)
+toggleCorner.Parent = toggleButton
+
+local toggleStroke = Instance.new("UIStroke")
+toggleStroke.Color = Color3.fromRGB(80, 110, 155)
+toggleStroke.Thickness = 1
+toggleStroke.Parent = toggleButton
+
+--============================================================
+-- LOGO DRAG
+--============================================================
+
+local logoDragging = false
+local logoDragInput = nil
+local logoDragStart = nil
+local logoStartPosition = nil
+local logoMoved = false
+
+toggleButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		logoDragging = true
+		logoMoved = false
+		logoDragInput = input
+		logoDragStart = input.Position
+		logoStartPosition = toggleButton.Position
+	end
+end)
+
+toggleButton.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		logoDragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if logoDragging and input == logoDragInput then
+
+		local delta = input.Position - logoDragStart
+
+		if delta.Magnitude > 8 then
+			logoMoved = true
+		end
+
+		toggleButton.Position = UDim2.new(
+			logoStartPosition.X.Scale,
+			logoStartPosition.X.Offset + delta.X,
+			logoStartPosition.Y.Scale,
+			logoStartPosition.Y.Offset + delta.Y
+		)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if not logoDragging then
+		return
+	end
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		logoDragging = false
+		logoDragInput = nil
+
+		if not logoMoved then
+			menu.Visible = not menu.Visible
+
+			if not menu.Visible then
+				tpListFrame.Visible = false
+			end
+		end
+
+		logoDragStart = nil
+		logoStartPosition = nil
+	end
+end)
+
+--============================================================
+-- MENU DRAG
+--============================================================
+
+local menuDragging = false
+local menuDragInput = nil
+local menuDragStart = nil
+local menuStartPosition = nil
+
+local function beginMenuDrag(input)
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1
+		and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+
+	menuDragging = true
+	menuDragInput = input
+	menuDragStart = input.Position
+	menuStartPosition = menu.Position
+end
+
+local function registerDragObject(object)
+	object.Active = true
+
+	object.InputBegan:Connect(function(input)
+		beginMenuDrag(input)
+	end)
+
+	object.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch then
+
+			menuDragInput = input
+		end
+	end)
+end
+
+registerDragObject(header)
+registerDragObject(title)
+registerDragObject(subtitle)
+
+--============================================================
+-- MENU DRAG UPDATE
+--============================================================
+
+UserInputService.InputChanged:Connect(function(input)
+	if not menuDragging then
+		return
+	end
+
+	if input ~= menuDragInput then
+		return
+	end
+
+	if not menuDragStart or not menuStartPosition then
+		return
+	end
+
+	local delta = input.Position - menuDragStart
+
+	menu.Position = UDim2.new(
+		menuStartPosition.X.Scale,
+		menuStartPosition.X.Offset + delta.X,
+
+		menuStartPosition.Y.Scale,
+		menuStartPosition.Y.Offset + delta.Y
+	)
+end)
+
+--============================================================
+-- END MENU DRAG
+--============================================================
+
+UserInputService.InputEnded:Connect(function(input)
+	if not menuDragging then
+		return
+	end
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		menuDragging = false
+		menuDragInput = nil
+		menuDragStart = nil
+		menuStartPosition = nil
+	end
+end)
+
+--============================================================
+-- PLAYER EVENTS
+--============================================================
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function()
+		task.wait(.5)
+
+		if playerESPEnabled then
+			updateESP()
+		end
+	end)
+end)
+
+LocalPlayer.CharacterAdded:Connect(function(character)
+
+	if flyEnabled then
+		stopFly()
+	end
+
+	local humanoid = character:WaitForChild("Humanoid")
+	humanoid.WalkSpeed = speed
+
+	task.wait(.5)
+
+	if noclipEnabled then
+		setNoclip(true)
+	end
+
+	updateESP()
+end)
+
+--============================================================
+-- ESP LOOP
+--============================================================
+
+task.spawn(function()
+	while task.wait(1) do
+		if playerESPEnabled then
+			updateESP()
+		end
+	end
+end)
+
+updateESP()
